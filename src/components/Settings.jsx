@@ -1,9 +1,61 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { STEPS } from '../lib/steps.js'
 import { exportJson, importJson, totalRoutines, emptyData } from '../lib/store.js'
 import { canVibrate } from '../lib/signal.js'
 import { dateKey } from '../lib/dates.js'
 import { StepGlyph } from './Dashboard.jsx'
+
+// Zahlenfeld mit Entwurfs-Zustand: Beim Leeren bleibt das Feld leer,
+// erst beim Verlassen wird ein leerer Wert zu 0.
+function NumberField({ value, onCommit, max, label, min = 0 }) {
+  const [draft, setDraft] = useState(String(value))
+  const focused = useRef(false)
+
+  useEffect(() => {
+    if (!focused.current) setDraft(String(value))
+  }, [value])
+
+  function clamp(raw) {
+    return Math.max(min, Math.min(max, Math.round(Number(raw) || 0)))
+  }
+
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={draft}
+      aria-label={label}
+      onFocus={() => {
+        focused.current = true
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        if (e.target.value !== '') onCommit(clamp(e.target.value))
+      }}
+      onBlur={(e) => {
+        focused.current = false
+        const v = e.target.value === '' ? 0 : clamp(e.target.value)
+        onCommit(v)
+        setDraft(String(v))
+      }}
+      className="tabular w-12 rounded-lg border border-line bg-bg px-1.5 py-1.5 text-center text-sm outline-none focus:border-ink-faint"
+    />
+  )
+}
+
+function StepperButton({ children, onClick, label }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-label={label}
+      className="flex h-7 w-7 flex-none items-center justify-center rounded-full border border-line bg-surface text-sm text-ink-soft active:bg-surface-2"
+    >
+      {children}
+    </button>
+  )
+}
 
 function Section({ title, children }) {
   return (
@@ -23,10 +75,9 @@ export default function Settings({ api }) {
   const countedDays = totalRoutines(data) - data.settings.routinesOffset
   const total = totalRoutines(data)
 
-  function setDuration(stepId, minutes, seconds) {
-    const m = Math.max(0, Math.min(180, Number(minutes) || 0))
-    const s = Math.max(0, Math.min(59, Number(seconds) || 0))
-    setSettings({ durations: { ...data.settings.durations, [stepId]: Math.max(1, m * 60 + s) } })
+  function setDurationSeconds(stepId, totalSeconds) {
+    const v = Math.max(1, Math.min(180 * 60, Math.round(totalSeconds)))
+    setSettings({ durations: { ...data.settings.durations, [stepId]: v } })
   }
 
   function download() {
@@ -77,31 +128,21 @@ export default function Settings({ api }) {
             const m = Math.floor(totalSec / 60)
             const s = totalSec % 60
             return (
-              <div key={step.id} className="flex items-center gap-3">
+              <div key={step.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-b border-line pb-2.5 last:border-b-0 last:pb-0">
                 <StepGlyph step={step} size="h-8 w-8 text-base" />
-                <span className="min-w-0 flex-1 text-sm font-medium">{step.name}</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  max="180"
-                  value={m}
-                  onChange={(e) => setDuration(step.id, e.target.value, s)}
-                  aria-label={`${step.name}: Minuten`}
-                  className="tabular w-14 rounded-lg border border-line bg-bg px-2 py-1.5 text-center text-sm outline-none focus:border-ink-faint"
-                />
-                <span className="text-xs text-ink-faint">min</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min="0"
-                  max="59"
-                  value={s}
-                  onChange={(e) => setDuration(step.id, m, e.target.value)}
-                  aria-label={`${step.name}: Sekunden`}
-                  className="tabular w-14 rounded-lg border border-line bg-bg px-2 py-1.5 text-center text-sm outline-none focus:border-ink-faint"
-                />
-                <span className="text-xs text-ink-faint">sek</span>
+                <span className="min-w-[7.5rem] flex-1 text-sm font-medium">{step.name}</span>
+                <div className="ml-auto flex items-center gap-1.5">
+                  <StepperButton label={`${step.name}: 30 Sekunden mehr`} onClick={() => setDurationSeconds(step.id, totalSec + 30)}>
+                    +
+                  </StepperButton>
+                  <StepperButton label={`${step.name}: 30 Sekunden weniger`} onClick={() => setDurationSeconds(step.id, Math.max(30, totalSec - 30))}>
+                    −
+                  </StepperButton>
+                  <NumberField value={m} max={180} label={`${step.name}: Minuten`} onCommit={(v) => setDurationSeconds(step.id, v * 60 + s)} />
+                  <span className="text-[10px] text-ink-faint">min</span>
+                  <NumberField value={s} max={59} label={`${step.name}: Sekunden`} onCommit={(v) => setDurationSeconds(step.id, m * 60 + v)} />
+                  <span className="text-[10px] text-ink-faint">sek</span>
+                </div>
               </div>
             )
           })}
@@ -178,16 +219,12 @@ export default function Settings({ api }) {
             Routinen gesamt
             <span className="block text-[11px] text-ink-faint">Setze deinen bisherigen Stand — in der App gezählt: {countedDays}</span>
           </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={countedDays}
+          <NumberField
             value={total}
-            onChange={(e) => {
-              const v = Math.max(countedDays, Math.round(Number(e.target.value) || 0))
-              setSettings({ routinesOffset: v - countedDays })
-            }}
-            className="tabular w-20 rounded-lg border border-line bg-bg px-2 py-1.5 text-center text-sm outline-none focus:border-ink-faint"
+            min={countedDays}
+            max={99999}
+            label="Routinen gesamt"
+            onCommit={(v) => setSettings({ routinesOffset: v - countedDays })}
           />
         </label>
       </Section>

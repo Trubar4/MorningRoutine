@@ -1,6 +1,7 @@
 import { STEPS } from '../lib/steps.js'
 import { currentStreak, totalRoutines, dayDone } from '../lib/store.js'
 import { dateKey, startOfWeek, addDays, formatLongDate, formatDuration, formatMinutes, WEEKDAYS_SHORT } from '../lib/dates.js'
+import { unlockAudio } from '../lib/signal.js'
 import MonthCalendar from './MonthCalendar.jsx'
 
 function StepGlyph({ step, size = 'h-9 w-9 text-lg' }) {
@@ -91,7 +92,10 @@ export default function Dashboard({ api }) {
             return (
               <button
                 key={step.id}
-                onClick={() => go({ name: 'timer', stepId: step.id, flow: false })}
+                onClick={() => {
+                  unlockAudio()
+                  go({ name: 'timer', stepId: step.id, flow: false })
+                }}
                 className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2.5 text-left active:bg-surface-2"
               >
                 <StepGlyph step={step} />
@@ -115,7 +119,10 @@ export default function Dashboard({ api }) {
           </div>
         ) : (
           <button
-            onClick={() => go({ name: 'timer', stepId: nextStep.id, flow: true })}
+            onClick={() => {
+              unlockAudio()
+              go({ name: 'timer', stepId: nextStep.id, flow: true })
+            }}
             className="rounded-2xl bg-accent py-3.5 text-[15px] font-semibold text-white active:opacity-90"
           >
             {day ? `Weiter mit ${nextStep.name}` : 'Routine starten'}
