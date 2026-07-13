@@ -1,6 +1,6 @@
 import { STEPS } from '../lib/steps.js'
 import { currentStreak, totalRoutines, dayDone } from '../lib/store.js'
-import { dateKey, startOfWeek, addDays, formatLongDate, formatDuration, formatMinutes, WEEKDAYS_SHORT } from '../lib/dates.js'
+import { dateKey, startOfWeek, addDays, formatLongDate, formatMinutes, WEEKDAYS_SHORT } from '../lib/dates.js'
 import { unlockAudio } from '../lib/signal.js'
 import MonthCalendar from './MonthCalendar.jsx'
 
@@ -106,7 +106,7 @@ export default function Dashboard({ api }) {
                   </span>
                 </span>
                 <span className={'tabular text-xs ' + (done ? 'font-semibold text-ok' : 'text-ink-faint')}>
-                  {done ? `✓ ${formatDuration(seconds)}` : '–'}
+                  {done ? `✓ ${formatMinutes(seconds)}` : '–'}
                 </span>
               </button>
             )

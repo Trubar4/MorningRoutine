@@ -26,15 +26,17 @@ export default function TimerView({ api, stepId, flow }) {
 
   statusRef.current = status
 
-  function currentElapsed() {
-    return elapsedAccRef.current + (statusRef.current === 'running' ? Date.now() - resumedAtRef.current : 0)
-  }
-
-  function finish(recordSeconds, withSignal) {
+  // Beendet den Schritt und protokolliert die tatsächlich verbrachte Zeit.
+  function finish(withSignal) {
     if (statusRef.current === 'done') return
+    if (statusRef.current === 'running') {
+      elapsedAccRef.current += Date.now() - resumedAtRef.current
+      resumedAtRef.current = Date.now()
+    }
+    statusRef.current = 'done'
     setStatus('done')
     setRemaining(0)
-    recordStep(todayKey, stepId, Math.max(1, Math.round(recordSeconds / 1000)))
+    recordStep(todayKey, stepId, Math.max(1, Math.round(elapsedAccRef.current / 1000)))
     if (withSignal) fireSignal(data.settings.signal)
   }
 
@@ -43,8 +45,7 @@ export default function TimerView({ api, stepId, flow }) {
       if (statusRef.current !== 'running') return
       const left = endAtRef.current - Date.now()
       if (left <= 0) {
-        elapsedAccRef.current += Date.now() - resumedAtRef.current
-        finish(currentElapsed(), true)
+        finish(true)
       } else {
         setRemaining(left)
       }
@@ -106,8 +107,7 @@ export default function TimerView({ api, stepId, flow }) {
 
   function completeEarly() {
     unlockAudio()
-    if (status === 'running') elapsedAccRef.current += Date.now() - resumedAtRef.current
-    finish(currentElapsed(), false)
+    finish(false)
   }
 
   const flowIndex = STEPS.findIndex((s) => s.id === stepId)
